@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea to DIE</title>
+<meta name="description" content="A cozy arcade off-road game on the real backroads of British Columbia, at 1:1 scale.">
+<meta property="og:title" content="Sea to DIE">
+<meta property="og:description" content="A cozy arcade off-road game on the real backroads of British Columbia, at 1:1 scale.">
+<meta property="og:image" content="https://bc.radialgames.com/valley.jpg">
+<link rel="preload" href="fonts/Oswald-Light.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/EBGaramond-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+  @font-face { font-family: "BC Plate Number"; src: url(fonts/Oswald-Light.ttf) format("truetype"); font-weight: 300; }
+  @font-face { font-family: "BC Plate Serif"; src: url(fonts/EBGaramond-SemiBold.ttf) format("truetype"); font-weight: 600; }
+
+  /* the title card's sizes, from native/assets/ui/theme.toml [layout] title */
+  :root { --plate: clamp(240px, min(86vw, 80vh), 820px); --gap: clamp(15px, 4.2vh, 30px); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    min-height: 100svh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px;
+    background: #2a2630 url(valley.jpg) center bottom / cover no-repeat;
+    font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Arial Rounded MT Bold", system-ui, sans-serif;
+    color: #2b2a28;
+  }
+
+  /* "Sea to DIE": bone white, the last word blood red, and dripping */
+  h1 {
+    margin: 0 0 var(--gap);
+    font-size: calc(var(--plate) * 0.1425);
+    font-weight: 800; line-height: 1; letter-spacing: -0.02em;
+    color: #f3ece0; text-shadow: 3px 4px 0 #00000078;
+    white-space: nowrap; isolation: isolate;
+  }
+  h1 b { font-weight: inherit; color: #9a0c0c; }
+  h1 b span { position: relative; }
+  h1 b span::after {
+    content: ""; position: absolute; z-index: -1;
+    left: var(--x); top: 0.74em; width: var(--w, 0.1em); height: var(--h);
+    border-radius: 0.02em 0.02em 999px 999px;
+    background: linear-gradient(#9a0c0c, #7e0608);
+  }
+  h1 b span:nth-child(1) { --x: 0.24em; --h: 0.42em; }
+  h1 b span:nth-child(2) { --x: 0.09em; --h: 0.66em; --w: 0.08em; }
+  h1 b span:nth-child(3) { --x: 0.38em; --h: 0.3em; }
+
+  .plate {
+    width: var(--plate); aspect-ratio: 2; display: block;
+    transform: perspective(1000px) rotateX(4deg) rotateY(-7deg);
+    filter: drop-shadow(0 3px 2px #2b2a2844);
+  }
+
+  /* the title's Campaign button */
+  a.play {
+    margin-top: var(--gap);
+    font-size: 20px; font-weight: 800; color: #fff; text-decoration: none;
+    background: #e8a23a; border-radius: 999px; padding: 12px 36px 9px;
+    box-shadow: 0 3px 0 #a86f1c;
+    transition: transform .12s;
+  }
+  a.play:hover { transform: scale(1.08); }
+  a.play:focus-visible { outline: 3px solid #2f5d3a; outline-offset: 3px; }
+</style>
+</head>
+<body>
+  <h1>Sea to <b><span>D</span><span>I</span><span>E</span></b></h1>
+  <canvas class="plate" width="2240" height="1120" role="img" aria-label="A Beautiful British Columbia licence plate reading BC"></canvas>
+  <a class="play" href="https://store.steampowered.com/app/5536300/">Steam</a>
+
+<script>
+// The title plate, after the "Beautiful British Columbia" series: sunset, faceted peaks, serif banner, tall thin
+// number. A copy of the game's own (native/crates/bc_paint/src/plate.rs), same seed, same peaks.
+const PLATE_W = 1120, PLATE_H = 560, NUMBER_MAX = 900, NUMBER_BASE = 405, NUMBER_CAP = 240;
+const NUMBER_FONT = "'BC Plate Number', 'Arial Narrow', sans-serif";
+const SERIF_FONT = "'BC Plate Serif', Georgia, serif";
+const PEAKS = [
+  [440, 452, 150, 130, 3, 0.5], [612, 408, 170, 150, 4, 0.42], [760, 446, 120, 130, 3, 0.5], [900, 432, 170, 170, 4, 0.45],
+  [1110, 342, 400, 240, 7, 0.08], [968, 420, 190, 170, 5, 0.14],
+  [392, 338, 200, 260, 6, 0.1], [214, 232, 300, 330, 8, 0.02], [-14, 250, 200, 280, 7, 0], [92, 160, 300, 480, 11, 0],
+];
+const SHADE = ["#4f659f", "#7088bf", "#9fb3db", "#c8d6ee", "#e9eff9", "#fbeeea"];
+
+function paintPeak(g, [x, y, left, right, rows, haze], rnd) {
+  const step = (PLATE_H + 40 - y) / rows, spine = left / (left + right);
+  const grid = Array.from({ length: rows + 1 }, (_, r) => Array.from({ length: r + 1 }, (_, i) => {
+    const across = r ? i / r : spine, wobble = r ? step * 0.7 : 0;
+    return [x + (across - spine) * (left + right) * r / rows + (rnd() - 0.5) * wobble, y + r * step + (rnd() - 0.5) * wobble * 0.7];
+  }));
+  const facet = (a, b, c, r) => {
+    const lit = (a[0] + b[0] + c[0]) / 3 > x + (rnd() - 0.5) * step * 0.5;
+    const down = r / rows, rock = rnd() < (1 - down) * 0.5 ? 0.5 : 0;
+    const light = (lit ? 0.68 + down * 0.25 - rock : 0.02 + down * 0.5) + (rnd() - 0.5) * 0.25 + haze;
+    g.fillStyle = g.strokeStyle = SHADE[Math.round(Math.min(Math.max(light, 0), 1) * (SHADE.length - 1))];
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.closePath(); g.fill(); g.stroke();
+  };
+  g.lineWidth = 1;
+  for (let r = 0; r < rows; r++) for (let i = 0; i <= r; i++) {
+    facet(grid[r][i], grid[r + 1][i], grid[r + 1][i + 1], r);
+    if (i < r) facet(grid[r][i], grid[r][i + 1], grid[r + 1][i + 1], r);
+  }
+}
+
+function paintPlate(canvas, text) {
+  const g = canvas.getContext("2d");
+  g.setTransform(canvas.width / PLATE_W, 0, 0, canvas.height / PLATE_H, 0, 0);
+  g.clearRect(0, 0, PLATE_W, PLATE_H);
+  const outline = () => { g.beginPath(); g.roundRect(5, 5, PLATE_W - 10, PLATE_H - 10, 26); };
+  g.save();
+  outline(); g.clip();
+  const sky = g.createLinearGradient(0, 0, 0, PLATE_H * 0.86);
+  sky.addColorStop(0, "#cfcbd6"); sky.addColorStop(0.42, "#e2d2d8"); sky.addColorStop(0.72, "#f5cdbf"); sky.addColorStop(1, "#f7b9a8");
+  g.fillStyle = sky; g.fillRect(0, 0, PLATE_W, PLATE_H);
+  let seed = 4711;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const peak of PEAKS) paintPeak(g, peak, rnd);
+  g.restore();
+  g.beginPath(); g.roundRect(15, 15, PLATE_W - 30, PLATE_H - 30, 18);
+  g.lineWidth = 3; g.strokeStyle = "#fbfaf6cc"; g.stroke();
+  outline(); g.lineWidth = 10; g.strokeStyle = "#0c0d10"; g.stroke();
+  g.fillStyle = "#0c0d10"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.font = `600 80px ${SERIF_FONT}`; g.fillText("Beautiful British Columbia", PLATE_W / 2, 143, 930);
+  g.font = `300 100px ${NUMBER_FONT}`;
+  g.font = `300 ${NUMBER_CAP / g.measureText("H").actualBoundingBoxAscent * 100}px ${NUMBER_FONT}`;
+  g.fillText(text, PLATE_W / 2, NUMBER_BASE, NUMBER_MAX);
+  // the bolt slots are cut through: the sky behind shows
+  g.globalCompositeOperation = "destination-out";
+  for (const x of [232, 882]) for (const y of [60, 502]) { g.beginPath(); g.roundRect(x - 23, y - 12, 46, 24, 12); g.fill(); }
+  g.globalCompositeOperation = "source-over";
+}
+
+const plate = document.querySelector(".plate");
+document.fonts.load(`300 100px ${NUMBER_FONT}`).then(() => document.fonts.load(`600 80px ${SERIF_FONT}`))
+  .catch(() => {}).finally(() => paintPlate(plate, "BC"));
+</script>
+</body>
+</html>
